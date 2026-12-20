@@ -5,21 +5,8 @@ let currentRows = [];
 let allRows = [];
 let headers = [];
 
-/* ===== 載入進度條＋跑馬燈 ===== */
-const LOADING_LINES = [
-  '正在跟試算表對話中…',
-  '願力傳輸中，請稍候…',
-  '一排一排點名中…',
-  '慈悲心正在載入…',
-  '資料剛睡醒，正在集合…',
-  '善願連線中…',
-  '以利他心整理名單…',
-  '一分耕耘，一分資料…',
-  '值班菩薩正在催資料…',
-  '船筏正在渡河，資料快到了…'
-];
+/* ===== 載入進度條 ===== */
 let _loadingCount = 0;
-let _loadingTimer = null;
 let _loadingStart = 0;
 
 function showLoading(text) {
@@ -28,14 +15,7 @@ function showLoading(text) {
   if (!bar) return;
   bar.classList.remove('d-none');
   const el = document.getElementById('loadingMsgText');
-  if (el && text) el.textContent = text;
-  if (_loadingTimer) clearInterval(_loadingTimer);
-  let i = 0;
-  _loadingTimer = setInterval(() => {
-    i = (i + 1) % LOADING_LINES.length;
-    const e = document.getElementById('loadingMsgText');
-    if (e) e.textContent = LOADING_LINES[i];
-  }, 2200);
+  if (el) el.textContent = text || '載入資料中…';
 }
 
 function hideLoading() {
@@ -45,7 +25,6 @@ function hideLoading() {
   const done = () => {
     const bar = document.getElementById('loadingBar');
     if (bar) bar.classList.add('d-none');
-    if (_loadingTimer) { clearInterval(_loadingTimer); _loadingTimer = null; }
   };
   if (remain > 0) setTimeout(done, remain); else done();
 }
@@ -132,7 +111,6 @@ async function init() {
       if (ok) {
         const filterCard = document.getElementById('filterCard');
         if (filterCard) filterCard.classList.add('d-none');
-        document.getElementById('content').classList.add('compact-mode');
       } else {
         showError(`找不到大組「${urlGroup}」，請確認網址參數`);
       }
@@ -321,7 +299,7 @@ function escHtml(s) {
 function formatHeader(f) {
   const m = String(f).match(/^(\d{1,2}\/\d{1,2})\s*(.*)$/);
   if (m) {
-    return '<span class="block">' + escHtml(m[1]) + '</span>' + (m[2] ? '<span class="block">' + escHtml(m[2]) + '</span>' : '');
+    return '<span class="d-block">' + escHtml(m[1]) + '</span>' + (m[2] ? '<span class="d-block">' + escHtml(m[2]) + '</span>' : '');
   }
   return escHtml(f);
 }
@@ -348,7 +326,7 @@ function renderTable(fields, rows) {
   fields.forEach(f => {
     const th = document.createElement('th');
     th.innerHTML = formatHeader(f);
-    th.className = 'px-2 py-2 text-xs font-semibold text-gray-700 border-b border-gray-200 leading-tight';
+    th.className = 'roster-th';
     tr.appendChild(th);
   });
   thead.appendChild(tr);
@@ -371,26 +349,25 @@ function renderTable(fields, rows) {
     row.forEach((cell, i) => {
       const td = document.createElement('td');
       const h = fields[i];
-      td.className = 'px-3 py-2 text-sm text-gray-700 border-b border-gray-100 whitespace-nowrap';
+      td.className = 'roster-td';
       if (boolCols.has(i)) {
         const raw = String(cell).trim();
         td.textContent = raw === '1' ? '☑' : (raw === '0' ? '☐' : '');
-        td.classList.add('text-center', 'text-lg');
-        if (raw === '1') td.classList.add('text-green-600');
-        else td.classList.add('text-gray-400');
+        td.classList.add('bool-cell');
+        td.classList.add(raw === '1' ? 'bool-yes' : 'bool-no');
       } else if (h && h.includes('電話') && cell) {
         const phone = String(cell).replace(/[^0-9]/g, '');
         const masked = phone.length >= 8 ? phone.substring(0, 4) + '***' + phone.substring(phone.length - 3) : '***';
         td.textContent = masked;
         td.dataset.phone = phone;
-        td.classList.add('cursor-pointer', 'select-none');
+        td.classList.add('phone-cell');
         td.title = '長按 3 秒解鎖顯示';
         let timer = null;
         const start = () => {
           if (td.dataset.revealed === '1') return;
-          td.classList.add('bg-red-50');
+          td.classList.add('phone-pressing');
           const bar = document.createElement('div');
-          bar.className = 'absolute bottom-0 left-0 h-0.5 bg-red-500';
+          bar.className = 'phone-reveal-bar';
           bar.style.width = '0%';
           bar.style.transition = 'width 3s linear';
           td.style.position = 'relative';
@@ -399,14 +376,14 @@ function renderTable(fields, rows) {
           timer = setTimeout(() => {
             td.textContent = phone;
             td.dataset.revealed = '1';
-            td.classList.remove('bg-red-50');
+            td.classList.remove('phone-pressing');
             bar.remove();
           }, 3000);
         };
         const cancel = () => {
           if (timer) { clearTimeout(timer); timer = null; }
-          td.classList.remove('bg-red-50');
-          const bar = td.querySelector('.bg-red-500');
+          td.classList.remove('phone-pressing');
+          const bar = td.querySelector('.phone-reveal-bar');
           if (bar) bar.remove();
         };
         td.addEventListener('mousedown', start);
@@ -417,10 +394,7 @@ function renderTable(fields, rows) {
         td.addEventListener('contextmenu', e => e.preventDefault());
       } else {
         td.textContent = cell ?? '';
-        if (isFaintValue(cell)) {
-          td.classList.remove('text-gray-700');
-          td.classList.add('text-gray-300');
-        }
+        if (isFaintValue(cell)) td.classList.add('faint-value');
       }
       tr.appendChild(td);
     });
@@ -442,7 +416,7 @@ function renderStats(rows) {
     const role = String(r[idx['身分別']] ?? '').trim();
     if (role === '幹部') cadre++; else volunteer++;
   });
-  const item = (label, val, color) => `<div class="col"><div class="p-3 rounded-lg bg-${color}-50"><div class="text-2xl font-bold text-${color}-700">${val}</div><div class="text-xs text-gray-500">${label}</div></div></div>`;
+  const item = (label, val, color) => `<div class="stat-card stat-${color}"><div class="stat-value">${val}</div><div class="stat-label">${label}</div></div>`;
   box.innerHTML = item('總人數', total, 'blue') + item('男', male, 'indigo') + item('女', female, 'pink') + item('幹部', cadre, 'green') + item('一般義工', volunteer, 'amber');
 }
 // 匯出 CSV

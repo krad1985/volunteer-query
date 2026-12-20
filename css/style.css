@@ -1,27 +1,140 @@
-body { font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif; }
-.table-container { max-height: 600px; overflow: auto; }
+/* 義工報名查詢 / 統計系統
+   視覺身分：鋼藍 #3b5b8c 色帶表格（活動代表色可覆寫 --ov-accent），
+   其餘 chrome 安靜中性；統計卡多色是狀態區分，保留。 */
+:root {
+  --accent: #3b5b8c;
+  --ink: #1e293b;
+  --muted: #64748b;
+  --line: #d7dee8;
+  --bs-border-radius: 0.5rem;
+  --bs-card-border-radius: 0.75rem;
+  --bs-body-color: var(--ink);
+  --bs-link-color: var(--accent);
+  --bs-link-hover-color: #2f4a70;
+}
+body {
+  font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif;
+  line-height: 1.6;
+}
+.page-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  text-align: center;
+  margin-bottom: 1.5rem;
+  color: var(--ink);
+}
+h5 { font-size: 1rem; font-weight: 600; }
+
+/* 主要按鈕與分頁跟表格色帶同一個鋼藍，不用 Bootstrap 預設藍 */
+.btn-primary {
+  --bs-btn-bg: var(--accent);
+  --bs-btn-border-color: var(--accent);
+  --bs-btn-hover-bg: #2f4a70;
+  --bs-btn-hover-border-color: #2f4a70;
+  --bs-btn-active-bg: #2f4a70;
+  --bs-btn-active-border-color: #2f4a70;
+  --bs-btn-disabled-bg: var(--accent);
+  --bs-btn-disabled-border-color: var(--accent);
+}
+.btn-outline-primary {
+  --bs-btn-color: var(--accent);
+  --bs-btn-border-color: var(--accent);
+  --bs-btn-hover-bg: var(--accent);
+  --bs-btn-hover-border-color: var(--accent);
+  --bs-btn-active-bg: var(--accent);
+  --bs-btn-active-border-color: var(--accent);
+}
+.form-control:focus, .form-select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 0.2rem rgba(59, 91, 140, 0.18);
+}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code { color: #475569; }
+.unit-badge { background: #e3ebf5; color: #2f4a70; font-weight: 500; }
+
+/* 後台功能分頁 */
+.admin-tabs { flex-wrap: nowrap; overflow-x: auto; }
+.admin-tabs .nav-link { color: var(--muted); white-space: nowrap; }
+.admin-tabs .nav-link:hover { color: var(--ink); }
+.admin-tabs .nav-link.active { color: var(--accent); font-weight: 600; }
+
+/* ===== 統計摘要卡（多色區分身分，保留） ===== */
+#statsCards { display: flex; flex-wrap: wrap; gap: 8px; }
+.stat-card {
+  flex: 1 1 96px;
+  padding: 12px 8px;
+  border-radius: 8px;
+  text-align: center;
+}
+.stat-value { font-size: 1.5rem; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.stat-label { font-size: 0.75rem; color: #64748b; white-space: nowrap; }
+.stat-blue   { background: #eff6ff; } .stat-blue   .stat-value { color: #1d4ed8; }
+.stat-indigo { background: #eef2ff; } .stat-indigo .stat-value { color: #4338ca; }
+.stat-pink   { background: #fdf2f8; } .stat-pink   .stat-value { color: #be185d; }
+.stat-green  { background: #f0fdf4; } .stat-green  .stat-value { color: #15803d; }
+.stat-amber  { background: #fffbeb; } .stat-amber  .stat-value { color: #b45309; }
+
+/* ===== 名冊表格 ===== */
+.roster-wrap {
+  max-height: 65vh;
+  overflow: auto;
+  position: relative;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+}
+.roster-table { border-collapse: collapse; min-width: max-content; font-size: 0.875rem; }
+.roster-table thead th {
+  position: sticky; top: 0; z-index: 20;
+  background: #f8fafc;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.roster-th {
+  padding: 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #334155;
+  text-align: center;
+  line-height: 1.25;
+  border-bottom: 1px solid #e5e7eb;
+}
+.roster-td {
+  padding: 8px 12px;
+  color: #334155;
+  text-align: center;
+  white-space: nowrap;
+  border-bottom: 1px solid #f1f5f9;
+  font-variant-numeric: tabular-nums;
+}
+.roster-table tbody tr:hover td { background: #f6f8fc; }
+.bool-cell { font-size: 1.125rem; }
+.bool-yes { color: #16a34a; }
+.bool-no { color: #9ca3af; }
+.faint-value { color: #cbd5e1; }
+.phone-cell { cursor: pointer; user-select: none; position: relative; }
+.phone-pressing { background: #fef2f2; }
+.phone-reveal-bar {
+  position: absolute; left: 0; bottom: 0; height: 2px;
+  background: #ef4444;
+}
 table.fixed-cols { table-layout: fixed; width: auto; }
 table.fixed-cols tbody td { overflow: hidden; text-overflow: ellipsis; }
-table.fixed-cols thead th { white-space: normal; word-wrap: break-word; }
-.modal-dialog { border: 1px solid #ccc; border-radius: 8px; padding: 0; }
-th, td { font-size: 0.9rem; vertical-align: middle; }
-thead th { background: #f8f9fa; text-align: center; white-space: normal; }
-td { text-align: center; }
 .custom-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
 .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
 .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
-table.report-table { font-size: 0.85rem; width: auto !important; }
-table.report-table th { white-space: normal; padding: 0.25rem 0.4rem; line-height: 1.2; }
-table.report-table td { padding: 0.2rem 0.4rem; white-space: nowrap; }
-table.report-table th.sub-col, table.report-table td.sub-col { background: #f1f5f9; }
-table.report-table tr.group-sub td { background: #f8fafc; border-top: 1px solid #cbd5e1; }
+
 /* ===== 統計報表表格（總表／人力／用餐／住宿共用） ===== */
+.report-wrap { overflow-x: auto; display: block; }
 table.report-table {
   --ov-accent: #3b5b8c;
   font-size: 0.88rem;
   width: auto !important;
 }
+table.report-table.overview-table { width: min(560px, 100%) !important; }
+table.overview-table th:nth-child(1) { width: 24%; }
+table.overview-table th:nth-child(2) { width: 30%; }
+table.overview-table th:nth-child(3) { width: 20%; }
 table.report-table th { white-space: normal; padding: 0.25rem 0.4rem; line-height: 1.2; }
 table.report-table td { padding: 0.2rem 0.4rem; white-space: nowrap; vertical-align: middle; }
 table.report-table td.num, table.report-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -51,7 +164,8 @@ table.report-table tbody tr.ov-total td {
   color: #fff;
   font-weight: 600;
 }
-table.report-table tbody tr.ov-total td.num { font-variant-numeric: tabular-nums; }table.report-table tbody tr:hover td:not(.ov-group) { background: #e8f0fb; }
+table.report-table tbody tr.ov-total td.num { font-variant-numeric: tabular-nums; }
+table.report-table tbody tr:hover td:not(.ov-group) { background: #e8f0fb; }
 a.ov-link, button.ov-link {
   display: inline-block;
   padding: 1px 6px;
@@ -86,6 +200,8 @@ a.ov-link:hover, button.ov-link:hover { background: #eff6ff; text-decoration: un
   }
 }
 
+/* ===== 其他 ===== */
+.modal-dialog { border: 1px solid #ccc; border-radius: 12px; padding: 0; }
 .notice-pick-item { border-bottom: 1px solid #eee; padding: 2px 0; }
 .notice-pick-item label { display: flex; gap: 8px; align-items: baseline; }
 @media print {
@@ -94,30 +210,25 @@ a.ov-link:hover, button.ov-link:hover { background: #eff6ff; text-decoration: un
   body { background: #fff !important; padding: 0 !important; }
 }
 #printArea { display: none; }
-.report-wrap { overflow-x: auto; display: block; }
 
-/* ===== 載入進度條＋跑馬燈 ===== */
+/* ===== 載入進度條 ===== */
 .loading-bar {
   position: fixed; top: 0; left: 0; right: 0; z-index: 9999;
   background: #fff; border-bottom: 1px solid #e5e7eb;
-  box-shadow: 0 2px 8px rgba(15,23,42,.08);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, .08);
   padding: 8px 16px 10px;
 }
 .loading-track { height: 6px; background: #eef2f7; border-radius: 999px; overflow: hidden; }
 .loading-fill {
   height: 100%; width: 40%; border-radius: 999px;
-  background: var(--ov-accent, #3b5b8c);
+  background: var(--accent);
   animation: loading-slide 1.15s ease-in-out infinite;
 }
 @keyframes loading-slide {
   0% { margin-left: -40%; }
   100% { margin-left: 100%; }
 }
-.loading-msg { margin-top: 6px; font-size: .82rem; color: #475569; text-align: center; min-height: 1.2em; }
-.loading-msg span { display: inline-block; animation: loading-fade 2.2s ease-in-out infinite; }
-@keyframes loading-fade {
-  0% { opacity: 0; transform: translateY(5px); }
-  15% { opacity: 1; transform: translateY(0); }
-  85% { opacity: 1; }
-  100% { opacity: 0; transform: translateY(-5px); }
+.loading-msg { margin-top: 6px; font-size: .82rem; color: #475569; text-align: center; }
+@media (prefers-reduced-motion: reduce) {
+  .loading-fill { animation: none; margin-left: 0; width: 100%; }
 }

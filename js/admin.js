@@ -7,21 +7,8 @@ let loginRole = 'admin';
 let currentUnit = null;
 let units = [];
 
-/* ===== 載入進度條＋跑馬燈 ===== */
-const LOADING_LINES = [
-  '正在跟試算表對話中…',
-  '願力傳輸中，請稍候…',
-  '一排一排點名中…',
-  '慈悲心正在載入…',
-  '資料剛睡醒，正在集合…',
-  '善願連線中…',
-  '以利他心整理名單…',
-  '一分耕耘，一分資料…',
-  '值班菩薩正在催資料…',
-  '船筏正在渡河，資料快到了…'
-];
+/* ===== 載入進度條 ===== */
 let _loadingCount = 0;
-let _loadingTimer = null;
 let _loadingStart = 0;
 
 function showLoading(text) {
@@ -30,14 +17,7 @@ function showLoading(text) {
   if (!bar) return;
   bar.classList.remove('d-none');
   const el = document.getElementById('loadingMsgText');
-  if (el && text) el.textContent = text;
-  if (_loadingTimer) clearInterval(_loadingTimer);
-  let i = 0;
-  _loadingTimer = setInterval(() => {
-    i = (i + 1) % LOADING_LINES.length;
-    const e = document.getElementById('loadingMsgText');
-    if (e) e.textContent = LOADING_LINES[i];
-  }, 2200);
+  if (el) el.textContent = text || '載入資料中…';
 }
 
 function hideLoading() {
@@ -47,7 +27,6 @@ function hideLoading() {
   const done = () => {
     const bar = document.getElementById('loadingBar');
     if (bar) bar.classList.add('d-none');
-    if (_loadingTimer) { clearInterval(_loadingTimer); _loadingTimer = null; }
   };
   if (remain > 0) setTimeout(done, remain); else done();
 }
@@ -85,6 +64,9 @@ function showOk(el, msg) { if (typeof el === 'string') el = document.getElementB
 document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnLogin').onclick = handleLogin;
   document.getElementById('adminPwd').addEventListener('keydown', e => e.key === 'Enter' && handleLogin());
+  document.querySelectorAll('[data-admin-tab]').forEach(btn => {
+    btn.addEventListener('click', () => switchAdminTab(btn.dataset.adminTab));
+  });
   document.getElementById('loginRole').addEventListener('change', e => {
     const isUnit = e.target.value === 'unit';
     document.getElementById('loginUnitWrap').classList.toggle('d-none', !isUnit);
@@ -356,6 +338,17 @@ function buildOverviewTable(res, opt) {
   return html;
 }
 
+/* ===== 後台功能分頁 ===== */
+function switchAdminTab(name) {
+  document.querySelectorAll('[data-admin-tab]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.adminTab === name);
+  });
+  document.querySelectorAll('[data-admin-pane]').forEach(pane => {
+    pane.classList.toggle('d-none', pane.dataset.adminPane !== name);
+  });
+  sessionStorage.setItem('adminTab', name);
+}
+
 async function handleLogin() {
   const role = document.getElementById('loginRole').value;
   const pwd = document.getElementById('adminPwd').value.trim();
@@ -377,7 +370,9 @@ async function handleLogin() {
   showOk('loginHint', '登入成功');
   document.getElementById('loginSection').classList.add('d-none');
   document.getElementById('adminPanel').classList.remove('d-none');
-  document.getElementById('unitCard').classList.toggle('d-none', loginRole !== 'admin');
+  document.getElementById('adminTabUnits').classList.toggle('d-none', loginRole !== 'admin');
+  const savedTab = sessionStorage.getItem('adminTab') || 'activities';
+  switchAdminTab(savedTab === 'units' && loginRole !== 'admin' ? 'activities' : savedTab);
   document.getElementById('actUnitWrap').classList.toggle('d-none', loginRole !== 'admin');
   await loadActivities();
 }
@@ -480,7 +475,7 @@ function renderActivityList() {
   if (!activities.length) { ul.innerHTML = '<li class="list-group-item text-muted">尚無活動</li>'; return; }
   ul.innerHTML = activities.map(a => {
     const u = a.unit ? units.find(x => x.id === a.unit) : null;
-    const badge = u ? `<span class="badge bg-info text-dark ms-2">${escHtml(u.name)}</span>` : '';
+    const badge = u ? `<span class="badge unit-badge ms-2">${escHtml(u.name)}</span>` : '';
     return `
     <li class="list-group-item d-flex justify-content-between align-items-center">
       <div>
