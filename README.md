@@ -4,31 +4,44 @@
 
 ## 架構
 
-- 前端：靜態 HTML/JS（可部署 GitHub Pages / Vercel）
+- 前端：靜態 HTML/JS（可部署 GitHub Pages / Vercel），無建置流程
 - 後端：Google Apps Script (GAS) Web App，直接讀取 Google Sheet
-- 設定：活動 / 欄位對應存於 GAS ScriptProperties（仿 classified-query）
+- 設定：活動 / 單位 / 欄位對應存於 GAS ScriptProperties（仿 classified-query）
 
 ## 檔案
 
-- `index.html` 查詢頁
-- `report.html` 統計報表頁
-- `admin.html` 管理後台
-- `gas/Code.js` GAS 後端
-- `gas/appsscript.json` GAS 設定
+- `index.html` + `js/app.js`：查詢頁（各組人數總表、名冊查詢、CSV 匯出、列印名冊、表格存圖）
+- `admin.html` + `js/admin.js`：管理後台（單位與活動管理、統計報表、組別密碼、通知單套印）
+- `js/config.js`：前端設定，填 GAS 部署 URL
+- `css/style.css`：共用樣式
+- `gas/Code.js`：GAS 後端
+- `gas/appsscript.json`：GAS 設定
+- `tests/`：後端純邏輯的單元測試（`node --test tests/protection.test.js`）
 
 ## 部署
 
-1. `cd gas && clasp push && clasp deploy`
+1. `cd gas && clasp push && clasp deploy`（Web App 執行身分「我」、存取權「任何人」）
 2. 將部署 URL 填入 `js/config.js` 的 `GAS_URL`
-3. 部署前端靜態檔
+3. 部署前端靜態檔；改版時記得同步更新 `index.html` / `admin.html` 裡的 `?v=` 快取版本號
 
 ## 欄位對應
 
 活動建立時，管理員測試連線取得 Sheet 欄位，指派：
-- 大組 / 小組 / 身分別 / 性別 / 出生年 / 姓名 / 電話
-- 日期群組（自動偵測）：每一個活動日的 進駐(attendance)、早餐、午餐、晚餐、住宿 欄位
 
-統計報表：
+- 大組 / 小組 / 身分別 / 性別 / 出生年 / 姓名 / 電話 / 編號
+- 日期群組（自動偵測）：每一個活動日的 進駐(attendance)、早餐、午餐、晚餐、住宿 欄位
+- 顯示欄位：查詢名冊要呈現的欄位（未勾選則顯示全部）
+
+## 功能
+
+- **查詢頁**：網址帶 `?act=` 時預設顯示各組人數總表，可點進各組名冊；也可依大組 / 小組 / 身分別 / 性別 / 關鍵字篩選，匯出 CSV、列印名冊、把表格存成圖片。電話預設遮罩，長按 3 秒顯示。
+- **統計報表**（後台）：整體人力、用餐狀況、住宿狀況、總表四個分頁，可收合小組明細、下載表格圖片；總表附各組查詢連結（可開啟或複製給幹部）。
+- **單位隔離**：總管理員可建立單位（分會 / 教室），單位管理員只能管理自己單位的活動與報表；查詢網址帶 `unit` + `unitToken` 時只列該單位活動。
+- **組別密碼**：可為大組或小組產生密碼，鎖定的組別名單需輸入正確密碼才顯示（大組密碼可看全組，小組密碼可看自己小組）；查全部時未解鎖的列自動隱藏並提示筆數。
+- **通知單套印**（後台）：A4 一頁兩張，含 QR 或條碼、流水號、報到資訊與注意事項，可勾選套印名單後預覽列印。
+
+## 統計口徑
+
 1. 整體人力：各大組/小組人數（男/女/幹部/一般義工）+ 每日 manpower（分男女）
 2. 用餐狀況：各大組/小組每日早/午/晚用餐人數（分男女）
 3. 住宿狀況：各大組/小組每日住宿人數（分男女）+ 最大床位需求
@@ -37,4 +50,3 @@
 
 - 定期快取至資料庫（Neon/Postgres）以加速
 - 內建報名問卷設計（表單範本）
-- 單位隔離、分類密碼（已沿用 classified-query 機制）

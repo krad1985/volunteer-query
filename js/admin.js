@@ -73,6 +73,9 @@ function extractSheetId(url) {
   const m = (url || '').match(/\/d\/([a-zA-Z0-9-_]+)/);
   return m ? m[1] : null;
 }
+function escHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
 function showError(el, msg) { if (typeof el === 'string') el = document.getElementById(el); el.textContent = msg; el.className = 'text-danger small'; }
 function showOk(el, msg) { if (typeof el === 'string') el = document.getElementById(el); el.textContent = msg; el.className = 'text-success small'; }
 
@@ -193,7 +196,7 @@ function renderAdminReport(res) {
 
 // 日期欄表頭：日期一行、項目一行，節省欄寬
 function dayHead(label, sub) {
-  return '<span class="d-block">' + (label || '') + '</span>' + (sub ? '<span class="d-block text-muted small">' + sub + '</span>' : '');
+  return '<span class="d-block">' + escHtml(label || '') + '</span>' + (sub ? '<span class="d-block text-muted small">' + escHtml(sub) + '</span>' : '');
 }
 
 // 小組留空的資料不顯示「（未分小組）」字樣，保持空白
@@ -203,7 +206,7 @@ function subLabel(name) {
 
 function cellHtml(col, value) {
   const cls = col.day ? 'text-end' : '';
-  return '<td class="' + cls + '">' + (value === undefined || value === null ? '' : value) + '</td>';
+  return '<td class="' + cls + '">' + escHtml(value === undefined || value === null ? '' : value) + '</td>';
 }
 
 // columns: [{label, day, get(obj)}]；obj 需具備 headcount / manpowerByDay / mealsByDay / lodgingByDay / maxBed
@@ -217,14 +220,14 @@ function buildReportTable(groups, columns, total, opt) {
     if (!collapsed) {
       g.subgroups.forEach((sg, si) => {
         html += '<tr class="ov-row' + alt + '">';
-        if (si === 0) html += '<td class="ov-group text-start" rowspan="' + g.subgroups.length + '">' + g.name + '</td>';
-        html += '<td class="text-start">' + subLabel(sg.name) + '</td>';
+        if (si === 0) html += '<td class="ov-group text-start" rowspan="' + g.subgroups.length + '">' + escHtml(g.name) + '</td>';
+        html += '<td class="text-start">' + escHtml(subLabel(sg.name)) + '</td>';
         columns.forEach(c => { html += cellHtml(c, c.get(sg)); });
         html += '</tr>';
       });
     }
     if (opt.groupSub || collapsed) {
-      html += '<tr class="ov-sub"><td class="ov-group text-start fw-semibold">' + g.name + '</td><td class="text-start fw-semibold">小計</td>';
+      html += '<tr class="ov-sub"><td class="ov-group text-start fw-semibold">' + escHtml(g.name) + '</td><td class="text-start fw-semibold">小計</td>';
       columns.forEach(c => { html += cellHtml(c, c.get(g)); });
       html += '</tr>';
     }
@@ -336,8 +339,8 @@ function buildOverviewTable(res, opt) {
     g.subgroups.forEach((sg, si) => {
       const subLabel = sg.name === '（未分小組）' ? '' : sg.name;
       html += '<tr class="ov-row' + alt + '">';
-      if (si === 0) html += '<td class="ov-group" rowspan="' + span + '">' + g.name + '</td>';
-      html += '<td class="text-start">' + subLabel + '</td>'
+      if (si === 0) html += '<td class="ov-group" rowspan="' + span + '">' + escHtml(g.name) + '</td>';
+      html += '<td class="text-start">' + escHtml(subLabel) + '</td>'
         + '<td class="num">' + sg.headcount.total + '</td>'
         + linkCell(res, g.name, sg.name) + '</tr>';
     });
@@ -383,7 +386,7 @@ async function loadPublicUnits() {
   if (!sel) return;
   const list = (res && res.ok) ? res.units : [];
   sel.innerHTML = list.length
-    ? list.map(u => `<option value="${u.id}">${u.name}</option>`).join('')
+    ? list.map(u => `<option value="${escHtml(u.id)}">${escHtml(u.name)}</option>`).join('')
     : '<option value="">（尚無單位）</option>';
 }
 
@@ -396,13 +399,13 @@ async function loadActivities() {
   renderActivityList();
   renderUnits();
   const rsel = document.getElementById('reportActivitySelect');
-  if (rsel) rsel.innerHTML = activities.map(a => `<option value="${a.id}">${a.name}</option>`).join('');
+  if (rsel) rsel.innerHTML = activities.map(a => `<option value="${escHtml(a.id)}">${escHtml(a.name)}</option>`).join('');
   const asel = document.getElementById('actUnit');
   if (asel) {
     asel.innerHTML = '<option value="">（不分單位）</option>' +
-      units.map(u => `<option value="${u.id}">${u.name}</option>`).join('');
+      units.map(u => `<option value="${escHtml(u.id)}">${escHtml(u.name)}</option>`).join('');
   }
-  const optHtml = activities.map(a => `<option value="${a.id}">${a.name}</option>`).join('');
+  const optHtml = activities.map(a => `<option value="${escHtml(a.id)}">${escHtml(a.name)}</option>`).join('');
   const psel = document.getElementById('pwdActivitySelect');
   if (psel) psel.innerHTML = optHtml;
   const nsel = document.getElementById('noticeActivitySelect');
@@ -421,14 +424,14 @@ function renderUnits() {
     units.map(u => {
       const link = `${base}?unit=${encodeURIComponent(u.id)}&unitToken=${encodeURIComponent(u.token || '')}`;
       return `<tr>
-        <td><strong>${u.name}</strong></td>
-        <td><code class="user-select-all small">${u.id}</code></td>
-        <td><code class="user-select-all small">${u.token || ''}</code></td>
+        <td><strong>${escHtml(u.name)}</strong></td>
+        <td><code class="user-select-all small">${escHtml(u.id)}</code></td>
+        <td><code class="user-select-all small">${escHtml(u.token || '')}</code></td>
         <td>${u.activityCount || 0}</td>
         <td>
-          <button class="btn btn-sm btn-outline-primary" onclick="copyUnitLink('${u.id}')">複製查詢網址</button>
-          <button class="btn btn-sm btn-outline-secondary" onclick="changeUnitPassword('${u.id}')">改密碼</button>
-          <button class="btn btn-sm btn-outline-danger" onclick="removeUnit('${u.id}')">刪除</button>
+          <button class="btn btn-sm btn-outline-primary" onclick="copyUnitLink('${escHtml(u.id)}')">複製查詢網址</button>
+          <button class="btn btn-sm btn-outline-secondary" onclick="changeUnitPassword('${escHtml(u.id)}')">改密碼</button>
+          <button class="btn btn-sm btn-outline-danger" onclick="removeUnit('${escHtml(u.id)}')">刪除</button>
         </td>
       </tr>`;
     }).join('') + '</tbody></table></div>';
@@ -476,18 +479,18 @@ function renderActivityList() {
   if (!activities.length) { ul.innerHTML = '<li class="list-group-item text-muted">尚無活動</li>'; return; }
   ul.innerHTML = activities.map(a => {
     const u = a.unit ? units.find(x => x.id === a.unit) : null;
-    const badge = u ? `<span class="badge bg-info text-dark ms-2">${u.name}</span>` : '';
+    const badge = u ? `<span class="badge bg-info text-dark ms-2">${escHtml(u.name)}</span>` : '';
     return `
     <li class="list-group-item d-flex justify-content-between align-items-center">
       <div>
-        <strong>${a.name}</strong>${badge}
-        <div class="small text-muted">ID: <code class="user-select-all">${a.id}</code></div>
-        <div class="small text-muted">大組欄位: ${a.groupField || '-'} / 小組: ${a.subgroupField || '-'} / 日期數: ${(a.dayMappings||[]).length}</div>
+        <strong>${escHtml(a.name)}</strong>${badge}
+        <div class="small text-muted">ID: <code class="user-select-all">${escHtml(a.id)}</code></div>
+        <div class="small text-muted">大組欄位: ${escHtml(a.groupField || '-')} / 小組: ${escHtml(a.subgroupField || '-')} / 日期數: ${(a.dayMappings||[]).length}</div>
       </div>
       <div>
-        <button class="btn btn-sm btn-outline-primary" onclick="viewActivity('${a.id}')">檢視</button>
-        <button class="btn btn-sm btn-outline-secondary" onclick="openModal('${a.id}')">編輯</button>
-        <button class="btn btn-sm btn-outline-danger" onclick="deleteActivity('${a.id}')">刪除</button>
+        <button class="btn btn-sm btn-outline-primary" onclick="viewActivity('${escHtml(a.id)}')">檢視</button>
+        <button class="btn btn-sm btn-outline-secondary" onclick="openModal('${escHtml(a.id)}')">編輯</button>
+        <button class="btn btn-sm btn-outline-danger" onclick="deleteActivity('${escHtml(a.id)}')">刪除</button>
       </div>
     </li>`;
   }).join('');
@@ -571,7 +574,7 @@ async function handleTestConnection(silent = false) {
   showOk('connectionHint', `連線成功！取得 ${availableFields.length} 個欄位`);
   document.getElementById('fieldMapping').classList.remove('d-none');
   // populate dropdowns
-  const opts = '<option value="">（請選擇）</option>' + availableFields.map(f => `<option value="${f}">${f}</option>`).join('');
+  const opts = '<option value="">（請選擇）</option>' + availableFields.map(f => `<option value="${escHtml(f)}">${escHtml(f)}</option>`).join('');
   ['mapGroup','mapSubgroup','mapRole','mapGender','mapName','mapPhone','mapNum'].forEach(id => {
     document.getElementById(id).innerHTML = opts;
   });
@@ -583,7 +586,7 @@ function renderDisplayFields(selected) {
   const box = document.getElementById('displayFieldsBox');
   const selSet = new Set(selected);
   box.innerHTML = availableFields.map(f => `
-    <label class="d-block"><input type="checkbox" value="${f}" ${selSet.has(f) ? 'checked' : ''}> ${f}</label>
+    <label class="d-block"><input type="checkbox" value="${escHtml(f)}" ${selSet.has(f) ? 'checked' : ''}> ${escHtml(f)}</label>
   `).join('');
 }
 
@@ -667,20 +670,22 @@ function renderGroupPasswords() {
   if (!res) return;
   const prot = res.protectedCategories || {};
   const tbody = document.getElementById('groupPwdBody');
-  const esc = t => String(t ?? '').replace(/'/g, "\\'");
+  // onclick 參數跳脫：反斜線、單引號（JS 字串）＋ & " <（HTML 屬性）
+  const esc = t => String(t ?? '').replace(/&/g, '&amp;').replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'").replace(/"/g, '&quot;').replace(/</g, '&lt;');
   let html = '';
   res.groups.forEach(g => {
     const pw = prot[g.name] || '';
-    html += '<tr><td><strong>' + g.name + '</strong></td><td>大組</td>'
-      + '<td><code class="user-select-all">' + (pw || '<span class="text-muted">（未設定）</span>') + '</code></td>'
+    html += '<tr><td><strong>' + escHtml(g.name) + '</strong></td><td>大組</td>'
+      + '<td><code class="user-select-all">' + (pw ? escHtml(pw) : '<span class="text-muted">（未設定）</span>') + '</code></td>'
       + '<td>'
       + '<button class="btn btn-sm btn-outline-primary" onclick="genGroupPwd(\'' + esc(g.name) + '\')">產生</button> '
       + (pw ? '<button class="btn btn-sm btn-outline-danger" onclick="clearGroupPwd(\'' + esc(g.name) + '\')">清除</button>' : '')
       + '</td></tr>';
     g.subgroups.forEach(sg => {
       const spw = prot[sg] || '';
-      html += '<tr><td class="ps-4">' + sg + '</td><td>小組</td>'
-        + '<td><code class="user-select-all">' + (spw || '<span class="text-muted">（未設定）</span>') + '</code></td>'
+      html += '<tr><td class="ps-4">' + escHtml(sg) + '</td><td>小組</td>'
+        + '<td><code class="user-select-all">' + (spw ? escHtml(spw) : '<span class="text-muted">（未設定）</span>') + '</code></td>'
         + '<td>'
         + '<button class="btn btn-sm btn-outline-primary" onclick="genGroupPwd(\'' + esc(sg) + '\')">產生</button> '
         + (spw ? '<button class="btn btn-sm btn-outline-danger" onclick="clearGroupPwd(\'' + esc(sg) + '\')">清除</button>' : '')
@@ -760,7 +765,7 @@ async function loadNoticeConfig() {
   writeNoticeForm(Object.assign({}, res.noticeConfig, { color: res.themeColor || '#3b5b8c' }));
   const gsel = document.getElementById('noticeGroupFilter');
   gsel.innerHTML = '<option value="">全部大組</option>' +
-    (res.groups || []).map(g => '<option value="' + g + '">' + g + '</option>').join('');
+    (res.groups || []).map(g => '<option value="' + escHtml(g) + '">' + escHtml(g) + '</option>').join('');
   renderNoticePick();
   renderNoticePreviewWithCodes();
 }
@@ -773,7 +778,7 @@ function renderNoticePick() {
   box.innerHTML = list.map(p => {
     const idx = noticePeople.indexOf(p);
     return '<div class="notice-pick-item"><label><input type="checkbox" class="notice-pick" data-idx="' + idx + '" checked>'
-      + '<span class="small">' + p.group + ' / ' + (p.subgroup || '—') + ' / ' + p.name + '（' + p.code + '）</span></label></div>';
+      + '<span class="small">' + escHtml(p.group) + ' / ' + escHtml(p.subgroup || '—') + ' / ' + escHtml(p.name) + '（' + escHtml(p.code) + '）</span></label></div>';
   }).join('');
   box.querySelectorAll('.notice-pick').forEach(cb => cb.addEventListener('change', updatePickCount));
   updatePickCount();

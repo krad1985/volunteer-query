@@ -86,7 +86,7 @@ async function init() {
     activities = res.activities || [];
     if (res.publicToken) sessionStorage.setItem('publicToken', res.publicToken);
     const sel = document.getElementById('activitySelect');
-    sel.innerHTML = activities.map(a => `<option value="${a.id}">${a.name}</option>`).join('') || '<option value="">（無活動）</option>';
+    sel.innerHTML = activities.map(a => `<option value="${escHtml(a.id)}">${escHtml(a.name)}</option>`).join('') || '<option value="">（無活動）</option>';
     if (urlAct && activities.some(a=>a.id===urlAct)) sel.value = urlAct;
     sel.addEventListener('change', async () => {
       await loadActivity(sel.value);
@@ -149,7 +149,7 @@ async function loadActivity(actId) {
   window._subgroupsByGroup = res.subgroupsByGroup || {};
   const groupSel = document.getElementById('groupSelect');
   const subSel = document.getElementById('subgroupSelect');
-  groupSel.innerHTML = '<option value="">請選擇大組（或留空查全部）</option>' + (res.groupValues||[]).map(v=>`<option value="${v}">${v}</option>`).join('');
+  groupSel.innerHTML = '<option value="">請選擇大組（或留空查全部）</option>' + (res.groupValues||[]).map(v=>`<option value="${escHtml(v)}">${escHtml(v)}</option>`).join('');
   subSel.innerHTML = '<option value="">請選擇小組</option>';
   subSel.disabled = true;
   groupSel.onchange = () => {
@@ -161,7 +161,7 @@ async function loadActivity(actId) {
     if (groupSel.value) {
       const subs = (window._subgroupsByGroup[groupSel.value] || []);
       subSel.innerHTML = '<option value="">請選擇小組</option>' +
-        subs.map(v => `<option value="${v}">${v === '大組' ? '大組（幹部）' : v}</option>`).join('') +
+        subs.map(v => `<option value="${escHtml(v)}">${escHtml(v === '大組' ? '大組（幹部）' : v)}</option>`).join('') +
         '<option value="選擇全部">選擇全部</option>';
       subSel.value = '選擇全部';
       document.getElementById('submitBtn').disabled = false;
@@ -206,7 +206,7 @@ function overviewUrl(res, group, subgroup) {
 
 function overviewLink(res, group, subgroup, text) {
   return '<a class="ov-link" target="_blank" rel="noopener" href="'
-    + overviewUrl(res, group, subgroup) + '">' + text + '</a>';
+    + escHtml(overviewUrl(res, group, subgroup)) + '">' + escHtml(text) + '</a>';
 }
 
 async function showOverview() {
@@ -218,7 +218,7 @@ async function showOverview() {
   body.innerHTML = '<p class="text-muted small mb-0">統計中…</p>';
   const res = await api('getSummary', { act: actId, ...authParams() });
   if (!res.ok) {
-    body.innerHTML = '<p class="text-danger small mb-0">' + (res.error || '載入統計失敗') + '</p>';
+    body.innerHTML = '<p class="text-danger small mb-0">' + escHtml(res.error || '載入統計失敗') + '</p>';
     return;
   }
   document.getElementById('overviewActName').textContent = res.name ? '（' + res.name + '）' : '';
@@ -231,8 +231,8 @@ async function showOverview() {
     g.subgroups.forEach((sg, si) => {
       const subLabel = sg.name === '（未分小組）' ? '' : sg.name;
       html += '<tr class="ov-row' + alt + '">';
-      if (si === 0) html += '<td class="ov-group" rowspan="' + span + '">' + g.name + '</td>';
-      html += '<td>' + subLabel + '</td>'
+      if (si === 0) html += '<td class="ov-group" rowspan="' + span + '">' + escHtml(g.name) + '</td>';
+      html += '<td>' + escHtml(subLabel) + '</td>'
         + '<td class="num">' + sg.headcount.total + '</td>'
         + '<td class="text-nowrap">'
         + overviewLink(res, g.name, sg.name, '查看')
@@ -280,7 +280,7 @@ async function submitQuery() {
   renderTable(currentFields, currentRows);
   document.getElementById('results').classList.remove('d-none');
   document.getElementById('resultCount').textContent = `共 ${rows.length} 筆`;
-  showSuccess(`已載入 ${rows.length} 筆資料`);
+  showSuccess(`已載入 ${rows.length} 筆資料` + (res.lockedRows ? `（另有 ${res.lockedRows} 筆屬已鎖定組別，輸入該組密碼後可查看）` : ''));
 }
 function escHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

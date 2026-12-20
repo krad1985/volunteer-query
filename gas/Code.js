@@ -179,21 +179,22 @@ function handleGetList(params) {
   const auth = authorizeActivity(params, activity);
   if (!auth.ok) return { ok: false, code: auth.code, error: auth.error };
 
-  // 密碼驗證：若 activity 有 protectedCategories（以 group/subgroup 為 key）
-  // 管理員已驗證身分，不受組別密碼限制
+  // 密碼驗證：protectedCategories 以大組／小組名稱為 key。
+  // 不在這裡用查詢參數判斷（不指定組別、或只指定小組，都能繞過舊檢查），
+  // 改為讀到資料後逐列過濾，見 filterProtectedRows。
+  // 管理員已驗證身分，不受組別密碼限制。
   const isAdmin = !!resolveAdminAuth(params);
   const protectedSet = activity.protectedCategories || {};
-  if (!isAdmin && subgroup && protectedSet[subgroup] && protectedSet[subgroup] !== pwd) {
-    return { ok: false, code: 'NEED_PWD', error: '此小組已鎖定，需輸入正確密碼' };
-  }
-  if (!isAdmin && !subgroup && group && protectedSet[group] && protectedSet[group] !== pwd) {
-    return { ok: false, code: 'NEED_PWD', error: '此大組已鎖定，需輸入正確密碼' };
-  }
+  const hasProtection = Object.keys(protectedSet).length > 0;
 
+  // 有組別密碼的活動不使用結果快取：快取 key 不含密碼，
+  // 已解鎖的結果若被快取，未解鎖的查詢會直接拿到完整名單。
   const cacheKey = CACHE_PREFIX + actId + '_v' + (activity.cacheVersion||0) + '_' + group + '_' + subgroup;
   const cache = CacheService.getScriptCache();
-  const cached = cache.get(cacheKey);
-  if (cached) return JSON.parse(cached);
+  if (!hasProtection) {
+    const cached = cache.get(cacheKey);
+    if (cached) return JSON.parse(cached);
+  }
 
   const data = readSpreadsheetData(activity);
   if (!data.ok) return data;
@@ -225,6 +226,15 @@ function handleGetList(params) {
     return String(a[nf] ?? '').trim().localeCompare(String(b[nf] ?? '').trim(), 'zh-TW');
   });
 
+  // 逐列套用組別密碼：未解鎖的列不回傳。
+  // 查全部／查大組時只隱藏鎖定的列（回報 lockedRows 讓前台提示）；
+  // 若查詢範圍內的列全部被鎖定，回 NEED_PWD 讓使用者輸入密碼。
+  const filtered = filterProtectedRows(rows, activity, protectedSet, pwd, isAdmin);
+  if (rows.length > 0 && filtered.rows.length === 0 && filtered.lockedRows > 0) {
+    return { ok: false, code: 'NEED_PWD', error: '此組別已鎖定，需輸入正確密碼' };
+  }
+  rows = filtered.rows;
+
   const displayFields = (activity.displayFields && activity.displayFields.length) ? activity.displayFields : data.headers;
   const projected = rows.map(row => displayFields.map(f => {
     const i = data.headers.indexOf(f);
@@ -233,10 +243,39 @@ function handleGetList(params) {
 
   const result = {
     ok: true, name: activity.name, fields: displayFields, rows: projected,
+    lockedRows: filtered.lockedRows,
     updatedAt: new Date().toISOString()
   };
-  try { cache.put(cacheKey, JSON.stringify(result), CACHE_TTL); } catch(e) {}
+  if (!hasProtection) {
+    try { cache.put(cacheKey, JSON.stringify(result), CACHE_TTL); } catch(e) {}
+  }
   return result;
+}
+
+/**
+ * 逐列判斷組別密碼。一列的解鎖條件（任一成立即可）：
+ * - 管理員身分
+ * - 該列大組與小組都沒有設定密碼
+ * - 輸入密碼等於該列大組的密碼（大組幹部可看全組）
+ * - 輸入密碼等於該列小組的密碼（小組幹部可看自己小組，即使大組有鎖）
+ * 回傳 { rows: 可顯示的列, lockedRows: 被隱藏的列數 }。
+ */
+function filterProtectedRows(rows, activity, protectedSet, pwd, isAdmin) {
+  if (isAdmin || !protectedSet || Object.keys(protectedSet).length === 0) {
+    return { rows: rows, lockedRows: 0 };
+  }
+  const gf = activity.groupField, sf = activity.subgroupField;
+  const visible = [];
+  let lockedRows = 0;
+  rows.forEach(row => {
+    const g = String(row[gf] ?? '').trim();
+    const s = String(row[sf] ?? '').trim();
+    const gPwd = g ? protectedSet[g] : '';
+    const sPwd = s ? protectedSet[s] : '';
+    if ((!gPwd && !sPwd) || (pwd && (pwd === gPwd || pwd === sPwd))) visible.push(row);
+    else lockedRows++;
+  });
+  return { rows: visible, lockedRows: lockedRows };
 }
 
 /* ===== 統計報表 ===== */
@@ -947,8 +986,13 @@ function generateSalt() {
 function bytesToHex(bytes) { return bytes.map(b => ('0' + (b & 0xFF).toString(16)).slice(-2)).join(''); }
 function generatePublicToken() { return 'pub_' + Math.random().toString(36).slice(2) + Date.now().toString(36); }
 function generateCategoryPassword() {
+  // 用 UUID 當亂數來源（Math.random 可預測），8 碼、避開易混淆字元
   const chars = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
-  let pwd = ''; for (let i=0;i<6;i++) pwd += chars.charAt(Math.floor(Math.random()*chars.length));
+  const hex = Utilities.getUuid().replace(/-/g, '');
+  let pwd = '';
+  for (let i = 0; i < 8; i++) {
+    pwd += chars.charAt(parseInt(hex.substr(i * 4, 4), 16) % chars.length);
+  }
   return pwd;
 }
 function extractSheetId(url) { const m = (url||'').match(/\/d\/([a-zA-Z0-9-_]+)/); return m ? m[1] : null; }
