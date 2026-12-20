@@ -51,10 +51,34 @@ function hideLoading() {
 }
 
 function api(action, params = {}) {
-  const url = new URL(CONFIG.GAS_URL);
-  url.searchParams.set('action', action);
-  Object.entries(params).forEach(([k,v]) => { if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, v); });
-  return fetch(url).then(r => r.json());
+  // 一律 POST：密碼與 token 放 body，不進 URL（避免留在瀏覽紀錄與伺服器 log）
+  const body = new URLSearchParams();
+  body.set('action', action);
+  Object.entries(params).forEach(([k,v]) => { if (v !== undefined && v !== null && v !== '') body.set(k, v); });
+  return fetch(CONFIG.GAS_URL, { method: 'POST', body }).then(r => r.json());
+}
+
+/* ===== 分享連結的秘密參數 =====
+ * pwd / key / unitToken 放 URL fragment（# 之後）：fragment 不送到伺服器、
+ * 不進 log，點連結免輸入的便利保留。舊版 ?pwd= 連結仍相容，讀到後立刻清掉。 */
+function readLinkSecrets(search, hash) {
+  const q = new URLSearchParams(search || '');
+  const h = new URLSearchParams(String(hash || '').replace(/^#/, ''));
+  const pick = k => h.get(k) || q.get(k) || '';
+  return { pwd: pick('pwd'), key: pick('key'), unitToken: pick('unitToken') };
+}
+function shareUrl(path, query, secrets) {
+  const q = new URLSearchParams();
+  Object.entries(query || {}).forEach(([k,v]) => { if (v) q.set(k, v); });
+  const h = new URLSearchParams();
+  Object.entries(secrets || {}).forEach(([k,v]) => { if (v) h.set(k, v); });
+  return path + '?' + q.toString() + (h.toString() ? '#' + h.toString() : '');
+}
+function scrubSecretsFromUrl() {
+  const url = new URL(location.href);
+  ['pwd', 'key', 'unitToken'].forEach(k => url.searchParams.delete(k));
+  url.hash = '';
+  history.replaceState(null, '', url.toString());
 }
 function authParams() {
   const p = new URLSearchParams(location.search);
@@ -72,13 +96,17 @@ async function init() {
   try {
     const params = new URLSearchParams(location.search);
     const urlAct = params.get('act');
-    const urlKey = params.get('key');
     const urlGroup = params.get('group');
     const urlSubgroup = params.get('subgroup');
-    const urlPwd = params.get('pwd');
+    const secrets = readLinkSecrets(location.search, location.hash);
+    const urlKey = secrets.key;
+    const urlPwd = secrets.pwd;
     const unit = params.get('unit') || '';
-    const unitToken = params.get('unitToken') || '';
+    const unitToken = secrets.unitToken;
     if (urlKey) sessionStorage.setItem('pendingKey', urlKey);
+    if (urlPwd) sessionStorage.setItem('groupPwd', urlPwd);
+    if (unitToken) sessionStorage.setItem('unitToken', unitToken);
+    scrubSecretsFromUrl();
     const lp = {};
     if (unit) { lp.unit = unit; lp.unitToken = unitToken; }
     const res = await api('listActivities', lp);
@@ -196,12 +224,16 @@ async function applyUrlFilters(group, subgroup, pwd) {
 /* ===== 各組人數總表（前台預設） ===== */
 function overviewUrl(res, group, subgroup) {
   const cur = new URLSearchParams(location.search);
-  const q = new URLSearchParams();
-  q.set('act', res.actId || document.getElementById('activitySelect').value);
-  if (group) q.set('group', group);
-  if (subgroup) q.set('subgroup', subgroup);
-  ['key', 'unit', 'unitToken', 'pwd'].forEach(k => { const v = cur.get(k); if (v) q.set(k, v); });
-  return 'index.html?' + q.toString();
+  return shareUrl('index.html', {
+    act: res.actId || document.getElementById('activitySelect').value,
+    group: group || '',
+    subgroup: subgroup || '',
+    unit: cur.get('unit') || ''
+  }, {
+    key: sessionStorage.getItem('pendingKey') || '',
+    unitToken: sessionStorage.getItem('unitToken') || '',
+    pwd: document.getElementById('passwordInput')?.value || sessionStorage.getItem('groupPwd') || ''
+  });
 }
 
 function overviewLink(res, group, subgroup, text) {

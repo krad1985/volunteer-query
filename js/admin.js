@@ -53,17 +53,20 @@ function hideLoading() {
 }
 
 function api(action, params = {}) {
-  // 大型資料（如活動設定）改用 POST，避免 GET URL 長度限制
-  if (params.data) {
-    const body = new URLSearchParams();
-    body.set('action', action);
-    Object.entries(params).forEach(([k,v]) => { if (v !== undefined && v !== null && v !== '') body.set(k, v); });
-    return fetch(CONFIG.GAS_URL, { method: 'POST', body }).then(r => r.json());
-  }
-  const url = new URL(CONFIG.GAS_URL);
-  url.searchParams.set('action', action);
-  Object.entries(params).forEach(([k,v]) => { if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, v); });
-  return fetch(url).then(r => r.json());
+  // 一律 POST：管理密碼等秘密放 body，不進 URL（避免留在瀏覽紀錄與伺服器 log），
+  // 大型資料（如活動設定）也不受 GET URL 長度限制
+  const body = new URLSearchParams();
+  body.set('action', action);
+  Object.entries(params).forEach(([k,v]) => { if (v !== undefined && v !== null && v !== '') body.set(k, v); });
+  return fetch(CONFIG.GAS_URL, { method: 'POST', body }).then(r => r.json());
+}
+// 分享連結：秘密參數（key / unitToken）放 fragment（# 之後），不送到伺服器、不進 log
+function shareUrl(path, query, secrets) {
+  const q = new URLSearchParams();
+  Object.entries(query || {}).forEach(([k,v]) => { if (v) q.set(k, v); });
+  const h = new URLSearchParams();
+  Object.entries(secrets || {}).forEach(([k,v]) => { if (v) h.set(k, v); });
+  return path + '?' + q.toString() + (h.toString() ? '#' + h.toString() : '');
 }
 function authParams() {
   if (loginRole === 'unit' && currentUnit) return { unit: currentUnit.id, unitPwd: adminPassword };
@@ -297,16 +300,15 @@ function buildLodgingTable(res, meta, opt) {
 /* ===== 總表：大組／小組人數 + 篩選連結 ===== */
 function buildQueryLink(res, group, subgroup) {
   const base = location.href.replace(/admin\.html.*$/, 'index.html');
-  const p = new URLSearchParams();
-  p.set('act', res.actId || '');
-  if (group) p.set('group', group);
-  if (subgroup) p.set('subgroup', subgroup);
-  if (res.accessKey) p.set('key', res.accessKey);
-  if (res.unitId) {
-    p.set('unit', res.unitId);
-    if (res.unitToken) p.set('unitToken', res.unitToken);
-  }
-  return base + '?' + p.toString();
+  return shareUrl(base, {
+    act: res.actId || '',
+    group: group || '',
+    subgroup: subgroup || '',
+    unit: res.unitId || ''
+  }, {
+    key: res.accessKey || '',
+    unitToken: res.unitId ? (res.unitToken || '') : ''
+  });
 }
 
 function linkCell(res, group, subgroup) {
@@ -422,7 +424,6 @@ function renderUnits() {
     '<th>單位名稱</th><th>單位 ID</th><th>unitToken</th><th>活動數</th><th style="width:260px;">操作</th>' +
     '</tr></thead><tbody>' +
     units.map(u => {
-      const link = `${base}?unit=${encodeURIComponent(u.id)}&unitToken=${encodeURIComponent(u.token || '')}`;
       return `<tr>
         <td><strong>${escHtml(u.name)}</strong></td>
         <td><code class="user-select-all small">${escHtml(u.id)}</code></td>
@@ -441,7 +442,7 @@ function copyUnitLink(unitId) {
   const u = units.find(x => x.id === unitId);
   if (!u) return;
   const base = location.href.replace(/admin\.html.*/, 'index.html');
-  const link = `${base}?unit=${encodeURIComponent(u.id)}&unitToken=${encodeURIComponent(u.token || '')}`;
+  const link = shareUrl(base, { unit: u.id }, { unitToken: u.token || '' });
   navigator.clipboard?.writeText(link);
   alert('已複製查詢網址：\n' + link);
 }
@@ -503,7 +504,7 @@ function viewActivity(id) {
   const unitId = act && act.unit ? act.unit : (loginRole === 'unit' && currentUnit ? currentUnit.id : '');
   if (unitId) {
     const u = units.find(x => x.id === unitId) || (currentUnit && currentUnit.id === unitId ? currentUnit : null);
-    if (u) url += '&unit=' + encodeURIComponent(u.id) + '&unitToken=' + encodeURIComponent(u.token || '');
+    if (u) url = shareUrl(base, { act: id, unit: u.id }, { unitToken: u.token || '' });
   }
   window.open(url, '_blank');
 }

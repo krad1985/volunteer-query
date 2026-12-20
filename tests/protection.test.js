@@ -67,3 +67,33 @@ test('新產生的組別密碼為 8 碼且避開易混淆字元', () => {
   assert.strictEqual(pwd.length, 8);
   assert.match(pwd, /^[ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789]+$/);
 });
+
+/* ===== 分享連結秘密參數（fragment） ===== */
+const appCode = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+const appSandbox = { document: { addEventListener: () => {} }, URLSearchParams, URL };
+vm.createContext(appSandbox);
+vm.runInContext(appCode + '\n;globalThis.__app = { readLinkSecrets, shareUrl };', appSandbox);
+const { readLinkSecrets, shareUrl } = appSandbox.__app;
+
+test('秘密參數優先讀 fragment', () => {
+  const s = readLinkSecrets('?act=a1&pwd=old', '#pwd=new&key=k1&unitToken=t1');
+  assert.strictEqual(s.pwd, 'new');
+  assert.strictEqual(s.key, 'k1');
+  assert.strictEqual(s.unitToken, 't1');
+});
+
+test('舊版 ?pwd= 連結仍相容', () => {
+  const s = readLinkSecrets('?act=a1&pwd=legacy&key=k0', '');
+  assert.strictEqual(s.pwd, 'legacy');
+  assert.strictEqual(s.key, 'k0');
+  assert.strictEqual(s.unitToken, '');
+});
+
+test('shareUrl 把秘密放 fragment、一般參數放 query', () => {
+  const url = shareUrl('index.html', { act: 'a1', group: '餐飲組', subgroup: '' }, { pwd: 'p 1', key: '' });
+  assert.ok(url.startsWith('index.html?'));
+  const [beforeHash, hash] = url.split('#');
+  assert.ok(!beforeHash.includes('pwd'));
+  assert.strictEqual(new URLSearchParams(hash).get('pwd'), 'p 1');
+  assert.strictEqual(new URLSearchParams(beforeHash.split('?')[1]).get('group'), '餐飲組');
+});
