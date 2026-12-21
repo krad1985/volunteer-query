@@ -435,7 +435,7 @@ function buildSubgroupReport(rows, days, rf, gendf, byf, name) {
 
 function isOne(v) {
   const s = String(v ?? '').trim();
-  return s === '1' || s === '1.0' || s.toLowerCase() === 'true' || s === '是' || s === 'Y' || s === 'y';
+  return s === '1' || s === '1.0' || s.toLowerCase() === 'true' || s === '是' || s === 'Y' || s === 'y' || s === '參加' || s === '出席';
 }
 
 /* ===== 公開統計總表（只回人數，不含個人資料） ===== */

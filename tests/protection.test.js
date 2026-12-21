@@ -110,8 +110,8 @@ const gasSandbox = {
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => gasProps[k] || null }) },
 };
 vm.createContext(gasSandbox);
-vm.runInContext(code + '\n;globalThis.__gas = { handleListActivities, countDaily };', gasSandbox);
-const { handleListActivities, countDaily } = gasSandbox.__gas;
+vm.runInContext(code + '\n;globalThis.__gas = { handleListActivities, countDaily, isOne };', gasSandbox);
+const { handleListActivities, countDaily, isOne } = gasSandbox.__gas;
 
 test('act＋unit 連結沒帶 unitToken：只回該活動', () => {
   const r = handleListActivities({ act: 'a1', unit: 'u1' });
@@ -175,4 +175,10 @@ test('出席與用餐混合日期各自計算', () => {
 
 test('無任何欄位：回 0', () => {
   assert.deepStrictEqual(Array.from(countDaily(dailyRows, [{ label: '2/21' }])), [0]);
+});
+
+test('isOne 認得參加／出席，不認不參加', () => {
+  assert.strictEqual(isOne('參加'), true);
+  assert.strictEqual(isOne('出席'), true);
+  assert.strictEqual(isOne('不參加'), false);
 });
