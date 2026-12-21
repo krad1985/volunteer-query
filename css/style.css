@@ -131,10 +131,7 @@ table.report-table {
   font-size: 0.88rem;
   width: auto !important;
 }
-table.report-table.overview-table { width: min(560px, 100%) !important; }
-table.overview-table th:nth-child(1) { width: 24%; }
-table.overview-table th:nth-child(2) { width: 30%; }
-table.overview-table th:nth-child(3) { width: 20%; }
+table.report-table.overview-table { min-width: min(560px, 100%); }
 table.report-table th { white-space: normal; padding: 0.25rem 0.4rem; line-height: 1.2; }
 table.report-table td { padding: 0.2rem 0.4rem; white-space: nowrap; vertical-align: middle; }
 table.report-table td.num, table.report-table th.num { text-align: right; font-variant-numeric: tabular-nums; }

@@ -110,8 +110,8 @@ const gasSandbox = {
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => gasProps[k] || null }) },
 };
 vm.createContext(gasSandbox);
-vm.runInContext(code + '\n;globalThis.__gas = { handleListActivities };', gasSandbox);
-const { handleListActivities } = gasSandbox.__gas;
+vm.runInContext(code + '\n;globalThis.__gas = { handleListActivities, countDaily };', gasSandbox);
+const { handleListActivities, countDaily } = gasSandbox.__gas;
 
 test('act＋unit 連結沒帶 unitToken：只回該活動', () => {
   const r = handleListActivities({ act: 'a1', unit: 'u1' });
@@ -145,4 +145,34 @@ test('帶錯誤 unitToken 不放行（不走 act 後門）', () => {
 test('一般活動列表不含單位活動', () => {
   const r = handleListActivities({});
   assert.deepStrictEqual(Array.from(r.activities, a => a.id), ['a2']);
+});
+
+/* ===== 每日人力 countDaily ===== */
+const dailyRows = [
+  { '2/19出席': '1', '2/19午餐': '1', '2/20早餐': '1', '2/20午餐': '1', '2/20晚餐': '0' },
+  { '2/19出席': '0', '2/19午餐': '1', '2/20早餐': '0', '2/20午餐': '1', '2/20晚餐': '1' },
+  { '2/19出席': '1', '2/19午餐': '0', '2/20早餐': '0', '2/20午餐': '0', '2/20晚餐': '1' },
+];
+
+test('有出席欄：用出席人數', () => {
+  const days = [{ label: '2/19', attendanceField: '2/19出席', lunchField: '2/19午餐' }];
+  assert.deepStrictEqual(Array.from(countDaily(dailyRows, days)), [2]);
+});
+
+test('無出席欄：用當日用餐最大值', () => {
+  const days = [{ label: '2/20', breakfastField: '2/20早餐', lunchField: '2/20午餐', dinnerField: '2/20晚餐' }];
+  // 早餐 1、午餐 2、晚餐 2 → 最大值 2
+  assert.deepStrictEqual(Array.from(countDaily(dailyRows, days)), [2]);
+});
+
+test('出席與用餐混合日期各自計算', () => {
+  const days = [
+    { label: '2/19', attendanceField: '2/19出席' },
+    { label: '2/20', lunchField: '2/20午餐' },
+  ];
+  assert.deepStrictEqual(Array.from(countDaily(dailyRows, days)), [2, 2]);
+});
+
+test('無任何欄位：回 0', () => {
+  assert.deepStrictEqual(Array.from(countDaily(dailyRows, [{ label: '2/21' }])), [0]);
 });

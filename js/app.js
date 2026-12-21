@@ -233,9 +233,20 @@ async function showOverview() {
     return;
   }
   document.getElementById('overviewActName').textContent = res.name ? '（' + res.name + '）' : '';
-  let html = '<table class="table table-bordered table-sm report-table overview-table"><thead><tr>'
-    + '<th>大組</th><th>小組</th><th class="num">總人數</th><th>名冊</th>'
-    + '</tr></thead><tbody>';
+  const dayLabels = res.dayLabels || [];
+  const dailyCells = daily => dayLabels.map((_, i) =>
+    '<td class="num">' + ((daily || [])[i] ?? 0) + '</td>').join('');
+  let html = '<table class="table table-bordered table-sm report-table overview-table"><thead>';
+  if (dayLabels.length) {
+    html += '<tr><th rowspan="2">大組</th><th rowspan="2">小組</th>'
+      + '<th colspan="' + dayLabels.length + '">每日義工數</th>'
+      + '<th rowspan="2" class="num">總計</th><th rowspan="2">名冊</th></tr><tr>'
+      + dayLabels.map(l => '<th class="num">' + escHtml(l) + '</th>').join('')
+      + '</tr>';
+  } else {
+    html += '<tr><th>大組</th><th>小組</th><th class="num">總人數</th><th>名冊</th></tr>';
+  }
+  html += '</thead><tbody>';
   res.groups.forEach((g, gi) => {
     const alt = gi % 2 === 1 ? ' ov-alt' : '';
     const span = g.subgroups.length + 1;
@@ -244,18 +255,24 @@ async function showOverview() {
       html += '<tr class="ov-row' + alt + '">';
       if (si === 0) html += '<td class="ov-group" rowspan="' + span + '">' + escHtml(g.name) + '</td>';
       html += '<td>' + escHtml(subLabel) + '</td>'
+        + dailyCells(sg.daily)
         + '<td class="num">' + sg.headcount.total + '</td>'
         + '<td class="text-nowrap">'
         + overviewLink(res, g.name, sg.name, '查看')
         + '</td></tr>';
     });
     html += '<tr class="ov-sub' + alt + '"><td class="fw-semibold">小計</td>'
+      + dailyCells(g.daily)
       + '<td class="num fw-semibold">' + g.headcount.total + '</td>'
       + '<td class="text-nowrap">' + overviewLink(res, g.name, '', '全組') + '</td></tr>';
   });
   html += '<tr class="ov-total"><td colspan="2" class="fw-semibold">總計</td>'
+    + dailyCells(res.totalDaily)
     + '<td class="num fw-semibold">' + res.total.total + '</td><td></td></tr>';
   html += '</tbody></table>';
+  if ((res.daySources || []).includes('meals')) {
+    html += '<p class="small text-muted mt-2 mb-0">每日義工數：無出席欄位的日期以當日用餐最大值呈現。</p>';
+  }
   body.innerHTML = html;
   const accent = res.themeColor || '#3b5b8c';
   const tbl = body.querySelector('table.report-table');

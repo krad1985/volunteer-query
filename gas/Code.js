@@ -452,6 +452,20 @@ function countHeadcount(rows, rf, gendf) {
   return hc;
 }
 
+/* 每日人力：有出席欄用出席人數；沒有出席欄的日期，
+   統一用當日用餐最大值（早／午／晚餐人數取最大）呈現。 */
+function countDaily(rows, days) {
+  return days.map(d => {
+    if (d.attendanceField) {
+      return rows.filter(r => isOne(r[d.attendanceField])).length;
+    }
+    const mealCounts = [d.breakfastField, d.lunchField, d.dinnerField]
+      .filter(Boolean)
+      .map(f => rows.filter(r => isOne(r[f])).length);
+    return mealCounts.length ? Math.max.apply(null, mealCounts) : 0;
+  });
+}
+
 function handleGetSummary(params) {
   const actId = params.act;
   if (!actId) return { ok: false, error: '缺少活動 ID' };
@@ -463,7 +477,7 @@ function handleGetSummary(params) {
   if (adminAuth && adminAuth.role === 'unit' && activity.unit !== adminAuth.unit.id) {
     return { ok: false, error: '不可查看其他單位的活動' };
   }
-  const cacheKey = CACHE_PREFIX + 'SUM_' + actId + '_v' + (activity.cacheVersion || 0);
+  const cacheKey = CACHE_PREFIX + 'SUM_' + actId + '_v' + (activity.cacheVersion || 0) + '_d1';
   const cache = CacheService.getScriptCache();
   const cached = cache.get(cacheKey);
   if (cached) return JSON.parse(cached);
@@ -482,22 +496,35 @@ function handleGetSummary(params) {
     map[g][s].push(row);
   });
 
+  const days = normalizeDayMappings(activity.dayMappings || []);
   const groups = Object.keys(map).sort((a, b) => a.localeCompare(b, 'zh-TW')).map(g => {
     const subs = Object.keys(map[g]).sort((a, b) => a.localeCompare(b, 'zh-TW')).map(s => ({
       name: s,
-      headcount: countHeadcount(map[g][s], rf, gendf)
+      headcount: countHeadcount(map[g][s], rf, gendf),
+      daily: countDaily(map[g][s], days)
     }));
     const allRows = subs.reduce((acc, sg) => acc.concat(map[g][sg.name]), []);
-    return { name: g, headcount: countHeadcount(allRows, rf, gendf), subgroups: subs };
+    return {
+      name: g,
+      headcount: countHeadcount(allRows, rf, gendf),
+      daily: countDaily(allRows, days),
+      subgroups: subs
+    };
   });
 
+  const allValidRows = data.rawRows.filter(r => !isNoiseRow(r, gf));
   const result = {
     ok: true,
     name: activity.name,
     actId: actId,
     themeColor: activity.themeColor || '',
+    dayLabels: days.map(d => d.label),
+    // 每日人數來源：attendance＝出席欄，meals＝當日用餐最大值，none＝無資料
+    daySources: days.map(d => d.attendanceField ? 'attendance'
+      : (d.breakfastField || d.lunchField || d.dinnerField) ? 'meals' : 'none'),
     groups,
-    total: countHeadcount(data.rawRows.filter(r => !isNoiseRow(r, gf)), rf, gendf)
+    total: countHeadcount(allValidRows, rf, gendf),
+    totalDaily: countDaily(allValidRows, days)
   };
   try { cache.put(cacheKey, JSON.stringify(result), 300); } catch (e) {}
   return result;
