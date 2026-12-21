@@ -88,6 +88,7 @@ async function init() {
     scrubSecretsFromUrl();
     const lp = {};
     if (unit) { lp.unit = unit; lp.unitToken = unitToken; }
+    if (urlAct) lp.act = urlAct;
     const res = await api('listActivities', lp);
     if (!res.ok) throw new Error(res.error || '載入活動失敗');
     activities = res.activities || [];

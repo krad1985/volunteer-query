@@ -97,3 +97,52 @@ test('shareUrl 把秘密放 fragment、一般參數放 query', () => {
   assert.strictEqual(new URLSearchParams(hash).get('pwd'), 'p 1');
   assert.strictEqual(new URLSearchParams(beforeHash.split('?')[1]).get('group'), '餐飲組');
 });
+
+/* ===== act 連結免 unitToken ===== */
+const gasProps = {
+  ACTIVITIES_INDEX: JSON.stringify({ publicToken: 'pub-tok', units: ['u1'], activityIds: ['a1', 'a2'] }),
+  ACT_a1: JSON.stringify({ id: 'a1', name: '單位活動', unit: 'u1' }),
+  ACT_a2: JSON.stringify({ id: 'a2', name: '一般活動' }),
+  UNIT_u1: JSON.stringify({ id: 'u1', name: '嘉義分苑', token: 'unit-tok' }),
+};
+const gasSandbox = {
+  Utilities: { getUuid: () => '12345678-1234-1234-1234-123456789abc' },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: k => gasProps[k] || null }) },
+};
+vm.createContext(gasSandbox);
+vm.runInContext(code + '\n;globalThis.__gas = { handleListActivities };', gasSandbox);
+const { handleListActivities } = gasSandbox.__gas;
+
+test('act＋unit 連結沒帶 unitToken：只回該活動', () => {
+  const r = handleListActivities({ act: 'a1', unit: 'u1' });
+  assert.strictEqual(r.ok, true);
+  assert.deepStrictEqual(Array.from(r.activities, a => a.id), ['a1']);
+  assert.strictEqual(r.publicToken, 'unit-tok');
+});
+
+test('只有 act 連結（單位活動）：也能開', () => {
+  const r = handleListActivities({ act: 'a1' });
+  assert.strictEqual(r.ok, true);
+  assert.deepStrictEqual(Array.from(r.activities, a => a.id), ['a1']);
+});
+
+test('單位列表沒帶 token 仍擋下', () => {
+  const r = handleListActivities({ unit: 'u1' });
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(r.code, 'NEED_UNIT_TOKEN');
+});
+
+test('act 不屬於該單位時不放行', () => {
+  const r = handleListActivities({ act: 'a2', unit: 'u1' });
+  assert.strictEqual(r.ok, false);
+});
+
+test('帶錯誤 unitToken 不放行（不走 act 後門）', () => {
+  const r = handleListActivities({ act: 'a1', unit: 'u1', unitToken: 'wrong' });
+  assert.strictEqual(r.ok, false);
+});
+
+test('一般活動列表不含單位活動', () => {
+  const r = handleListActivities({});
+  assert.deepStrictEqual(Array.from(r.activities, a => a.id), ['a2']);
+});

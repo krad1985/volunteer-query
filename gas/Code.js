@@ -57,14 +57,31 @@ function handleListActivities(params) {
   const index = getConfigIndex();
   const unitId = params.unit || '';
   const unitToken = params.unitToken || '';
+  // 帶 act 的活動連結本身就是通行證：沒帶 unitToken 也能開該活動
+  // （連結開啟後 token 會從網址清除，複製網址列分享不該壞掉）。
+  // 單位活動「列表」仍需 unitToken，只回傳連結指定的那一個活動。
+  const actOnly = () => {
+    if (!params.act) return null;
+    const act = getActivityById(params.act);
+    if (!act || !act.unit) return null;
+    if (unitId && act.unit !== unitId) return null;
+    const unit = getUnitById(act.unit);
+    if (!unit) return null;
+    return { ok: true, activities: [{ id: act.id, name: act.name }], publicToken: unit.token || '' };
+  };
   if (!unitId) {
+    const single = actOnly();
+    if (single) return single;
     const activities = index.activityIds.map(id => getActivityById(id)).filter(a => a && !a.unit)
       .map(a => ({ id: a.id, name: a.name }));
     return { ok: true, activities, publicToken: index.publicToken || '' };
   }
   const unit = getUnitById(unitId);
   if (!unit) return { ok: false, error: '找不到該單位' };
-  if (!unit.token || unit.token !== unitToken) return { ok: false, code: 'NEED_UNIT_TOKEN', error: '單位 Token 驗證失敗' };
+  if (!unit.token || unit.token !== unitToken) {
+    if (!unitToken) { const single = actOnly(); if (single) return single; }
+    return { ok: false, code: 'NEED_UNIT_TOKEN', error: '單位 Token 驗證失敗' };
+  }
   const activities = index.activityIds.map(id => getActivityById(id)).filter(a => a && a.unit === unitId)
     .map(a => ({ id: a.id, name: a.name }));
   return { ok: true, activities, publicToken: unit.token || '' };
