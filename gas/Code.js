@@ -477,7 +477,7 @@ function handleGetSummary(params) {
   if (adminAuth && adminAuth.role === 'unit' && activity.unit !== adminAuth.unit.id) {
     return { ok: false, error: '不可查看其他單位的活動' };
   }
-  const cacheKey = CACHE_PREFIX + 'SUM_' + actId + '_v' + (activity.cacheVersion || 0) + '_d1';
+  const cacheKey = CACHE_PREFIX + 'SUM_' + actId + '_v' + (activity.cacheVersion || 0) + '_d2';
   const cache = CacheService.getScriptCache();
   const cached = cache.get(cacheKey);
   if (cached) return JSON.parse(cached);
